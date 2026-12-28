@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My day</title>
+<meta name="claude:search" content="A colourful daily planner with plans, habit tracker, progress percentage, sleep, mood check-in, water, hourly schedule and focus timer.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3efff;--card:#fff;--ink:#221a45;--soft:#665e88;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#140f2b;--card:#211a42;--ink:#f1edff;--soft:#b3aad8}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#140f2b;--card:#211a42;--ink:#f1edff;--soft:#b3aad8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:60rem;margin:auto;padding:1rem;display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));align-items:start}
+header,section{border-radius:22px;padding:1rem}
+header{grid-column:1/-1;background:linear-gradient(120deg,#6a2ee0,#d9267f,#d95a14);color:#fff}
+section{background:var(--card);border-top:8px solid var(--c)}
+h1{margin:0 0 .6rem;font-size:1.9rem}h2{margin:0 0 .6rem;font-size:1.2rem}
+input,button{font:inherit;color:inherit;background:transparent;border:1px solid #8b80b866;border-radius:12px;padding:.45rem .6rem;min-height:44px;min-width:0}
+button{cursor:pointer}header button{border-color:#fff8}
+.on{background:var(--c);color:#16102e;border-color:transparent}
+.row{display:flex;gap:.4rem;align-items:center;margin-bottom:.4rem}.row>.grow{flex:1;overflow-wrap:anywhere}
+.done{text-decoration:line-through;color:var(--soft)}
+.big{font-size:2.6rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+#ring{width:11rem;height:11rem;margin:auto;border-radius:50%;display:grid;place-items:center}
+#ring b{background:var(--card);width:8.4rem;height:8.4rem;border-radius:50%;display:grid;place-items:center;font-size:2.4rem}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:.7rem}.week button{padding:0;font-size:.75rem}
+#hours{max-height:20rem;overflow:auto}#hours span{width:3.2rem}
+p{color:var(--soft);margin:.3rem 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title"></h1><div class="row"><button id="prev">Previous</button><button id="today">Today</button><button id="next">Next</button></div></header>
+<section style="--c:#ff5fa2"><h2>Daily progress</h2><div id="ring"><b id="pct"></b></div><p id="sum"></p></section>
+<section style="--c:#ffb02e"><h2>Today’s plans</h2><div id="plans"></div><form class="row" id="addP"><input class="grow" placeholder="Add a plan" required><button>Add</button></form></section>
+<section style="--c:#2fd6a3"><h2>Habit tracker</h2><div id="habits"></div><form class="row" id="addH"><input class="grow" placeholder="Add a habit" required><button>Add</button></form></section>
+<section style="--c:#b18cff"><h2>How are you feeling?</h2><div class="row" id="moods"></div><input id="note" placeholder="A few words about today" style="width:100%"></section>
+<section style="--c:#38b6ff"><h2>Hydration</h2><div class="big" id="water"></div><div class="row"><button class="grow" id="less">− 250 ml</button><button class="grow on" id="more">+ 250 ml</button></div></section>
+<section style="--c:#7b7dff"><h2>Sleep</h2><div class="row"><label class="grow">Bedtime<br><input type="time" id="bed"></label><label class="grow">Woke up<br><input type="time" id="wake"></label></div><div class="big" id="slept"></div></section>
+<section style="--c:#ff7a59"><h2>Focus timer</h2><div class="big" id="clock">25:00</div><div class="row"><button class="grow on" id="go">Start</button><button class="grow" id="reset">Reset</button></div><div class="row" id="lengths"></div><p id="focus"></p></section>
+<section style="--c:#f7d038"><h2>Hourly planner</h2><div id="hours"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch(e){return f}};
+const data=load('myday',{}),habits=load('myhabits',['Exercise','Read','Vitamins']);
+let day=new Date();
+const key=(d=day)=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+function get(k=key()){let v=data[k];if(Array.isArray(v))v={p:v};v=v||{};v.p=v.p||[];v.h=v.h||{};v.hr=v.hr||{};return data[k]=v}
+function save(){try{localStorage.setItem('myday',JSON.stringify(data));localStorage.setItem('myhabits',JSON.stringify(habits))}catch(e){}}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e};
+const btn=(text,fn,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=()=>{fn();save();draw()};return b};
+const row=(...kids)=>{const r=el('div','','row');r.append(...kids);return r};
+function draw(){
+ const d=get();
+ $('title').textContent=day.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+ $('plans').replaceChildren(...d.p.map((p,n)=>row(btn(p.d?'✓':'○',()=>p.d=!p.d,p.d?'on':''),el('span',(p.t?p.t+' ':'')+p.w,'grow'+(p.d?' done':'')),btn('✕',()=>d.p.splice(n,1)))));
+ $('habits').replaceChildren(...habits.flatMap((name,n)=>{
+  const week=el('div','','week');
+  for(let i=6;i>=0;i--){const x=new Date(day);x.setDate(x.getDate()-i);const v=get(key(x));
+   week.append(btn(x.toLocaleDateString('en-GB',{weekday:'narrow'})+(v.h[name]?'✓':''),()=>v.h[name]=!v.h[name],v.h[name]?'on':''))}
+  return[row(el('span',name,'grow'),btn('✕',()=>habits.splice(n,1))),week]}));
+ const pd=d.p.filter(p=>p.d).length,hd=habits.filter(h=>d.h[h]).length,all=d.p.length+habits.length,pc=all?Math.round((pd+hd)/all*100):0;
+ $('pct').textContent=pc+'%';
+ $('ring').style.background='conic-gradient(#ff5fa2,#b18cff '+pc+'%,#8b80b833 0)';
+ $('sum').textContent='Plans '+pd+'/'+d.p.length+', habits '+hd+'/'+habits.length;
+ $('moods').replaceChildren(...['😣','😕','😐','🙂','😄'].map((m,i)=>{const b=btn(m,()=>d.m=i,'grow'+(d.m===i?' on':''));b.setAttribute('aria-label',['Rough','Low','Okay','Good','Great'][i]);return b}));
+ $('note').value=d.note||'';
+ $('water').textContent=((d.w||0)/1000).toFixed(2)+' L';
+ $('bed').value=d.bed||'';$('wake').value=d.wake||'';
+ const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
+ const s=d.bed&&d.wake?(mins(d.wake)-mins(d.bed)+1440)%1440:null;
+ $('slept').textContent=s===null?'':Math.floor(s/60)+' h '+s%60+' min';
+ $('focus').textContent=(d.f||0)+' focus minutes this day';
+ $('hours').replaceChildren(...Array.from({length:18},(_,i)=>{const h=i+6,inp=el('input','','grow');inp.value=d.hr[h]||'';inp.setAttribute('aria-label',h+':00');inp.oninput=()=>{d.hr[h]=inp.value;save()};return row(el('span',h+':00'),inp)}));
+}
+$('addP').onsubmit=e=>{e.preventDefault();const i=e.target.querySelector('input');get().p.push({w:i.value,d:false});i.value='';save();draw()};
+$('addH').onsubmit=e=>{e.preventDefault();const i=e.target.querySelector('input'),v=i.value.trim();if(v&&!habits.includes(v))habits.push(v);i.value='';save();draw()};
+['note','bed','wake'].forEach(id=>$(id).onchange=()=>{get()[id]=$(id).value;save();draw()});
+const water=n=>{const d=get();d.w=Math.max(0,(d.w||0)+n);save();draw()};
+$('more').onclick=()=>water(250);$('less').onclick=()=>water(-250);
+const move=n=>{day.setDate(day.getDate()+n);draw()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('today').onclick=()=>{day=new Date();draw()};
+let len=25,left=1500,end=0;
+const show=()=>{$('clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$('go').textContent=end?'Pause':'Start'};
+const set=m=>{len=m;left=m*60;end=0;show()};
+$('go').onclick=()=>{if(end)end=0;else{if(!left)left=len*60;end=Date.now()+left*1000}show()};
+$('reset').onclick=()=>set(len);
+$('lengths').append(...[5,25,50].map(m=>{const b=el('button',m+' min','grow');b.onclick=()=>set(m);return b}));
+setInterval(()=>{if(!end)return;left=Math.max(0,Math.round((end-Date.now())/1000));if(!left){end=0;const d=get(key(new Date()));d.f=(d.f||0)+len;save();draw()}show()},500);
+draw();
+</script>
+</body>
+</html>
